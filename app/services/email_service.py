@@ -131,6 +131,3 @@ async def send_email(email: str, username: str):
         return True
     except:
         raise
-
-
-

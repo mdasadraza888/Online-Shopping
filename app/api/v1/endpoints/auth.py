@@ -18,7 +18,7 @@ import sqlalchemy as sq
 router = APIRouter()
 
 @router.post("/api/v1/endpoints/auth/sign-up", response_model=user.UserResponse)
-async def register(user: user.UserRequest, background_taks: BackgroundTasks, db: Session = Depends(get_db)):
+def register(user: user.UserRequest, background_taks: BackgroundTasks, db: Session = Depends(get_db)):
     try:
         db_user = crud_user.get_user(db=db, email=user.email)
 
@@ -39,7 +39,7 @@ async def register(user: user.UserRequest, background_taks: BackgroundTasks, db:
         raise exceptions.AuthenticationException("Server error.")
 
 @router.post("/api/v1/endpoints/auth/login")
-async def logs_in(background_taks: BackgroundTasks, form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
+def logs_in(background_taks: BackgroundTasks, form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
     try:
         db_user = security.authentication_user(db=db, email=form.username, password=form.password)
 
@@ -69,7 +69,7 @@ async def logs_in(background_taks: BackgroundTasks, form: OAuth2PasswordRequestF
         db.rollback()
         raise 
 
-@router.post("/api/v1/endpoints/auth/refresh_token/", response_model=token.RefreshTokenResponse)
+@router.post("/api/v1/endpoints/auth/refresh_token", response_model=token.RefreshTokenResponse)
 def new_access_token(refresh_token: str):
     try:
         payload = deps.decode_token(token=refresh_token)
@@ -97,14 +97,14 @@ def logout(refresh_token: str):
     return {'status': "success", "message": "Logout Successfully."}
 
 @router.post("/api/v1/endpoints/auth/reset-password/forgot-password/{email}", response_model=user.UserResponse)
-async def reset_password(payload: str, email: str, db: Session = Depends(get_db)):
+def reset_password(payload: user.UserUpdate, email: str, db: Session = Depends(get_db)):
     
     db_user = crud_user.update_user(db=db, email=email, payload=payload)
 
     return db_user
 
 @router.post("/api/v1/endpoints/auth/verify-account", response_model=token.Token)
-async def account_verification(otp_payload: token.OtpVerification, db: Session = Depends(get_db)):
+def account_verification(otp_payload: token.OtpVerification, db: Session = Depends(get_db)):
     try:
         payload = deps.decode_token(token=otp_payload.otp_token)
 
@@ -119,7 +119,7 @@ async def account_verification(otp_payload: token.OtpVerification, db: Session =
             access_token = security.create_access_token(data={'sub': payload.get("sub"), 'role': payload.get("role")})
             refresh_token = security.create_refresh_token(data={'sub': payload.get("sub"), 'role': payload.get("role")})
             
-        if db_user.is_verified:
+        if not db_user.is_verified:
             stmt = sq.update(User.User).where(User.User.email == payload.get("sub")).values(is_verified=True)
             db.execute(stmt)
             db.commit()

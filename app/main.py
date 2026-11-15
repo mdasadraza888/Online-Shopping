@@ -2,8 +2,11 @@ from fastapi import FastAPI
 from app.api.v1.endpoints.auth import router
 from app.api.v1.endpoints.user import user_route
 from app.api.v1.endpoints.products import product_rout
+from app.api.v1.endpoints.categories import category_router
+from app.api.v1.endpoints.product_variant import product_variant_router
 from app.core import exception_handler
 from app.core import exceptions
+
 
 
 app = FastAPI(title="E-Commerce Backend", version='1.0.0')
@@ -22,6 +25,8 @@ app.add_exception_handler(exceptions.InsufficientStockException, exception_handl
 app.include_router(router=router, prefix="/Auth", tags=['auth'])
 app.include_router(router=user_route, prefix="/profile", tags=["Profile"])
 app.include_router(router=product_rout, prefix="/Products", tags=["Products"])
+app.include_router(router=category_router, prefix="/Categories", tags=["Categories"])
+app.include_router(router=product_variant_router, prefix="/Product-Variant", tags=["Product-Variant"])
 
 @app.get("/")
 def root():
@@ -34,3 +39,11 @@ def root():
 # if __name__ == "__main__":
 #     import uvicorn
 #     uvicorn.run("main:app", host="127.0.0.1", port=8000, reload=True)
+
+
+
+
+
+
+
+

@@ -1,7 +1,6 @@
 class AppException(Exception):
     """Base exception for application errors."""
     def __init__(self, msg: str):
-
         self.msg = msg   
 
 

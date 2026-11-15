@@ -19,5 +19,6 @@ class UserUpdate(BaseModel):
     name: str | None = None
     email: str | None = None
     phone: str | None = None
+    password: str | None = Field(default=None, min_length=8, max_length=128)
 
 

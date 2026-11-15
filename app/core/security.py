@@ -7,6 +7,7 @@ from app.schemas.token import TokenData
 from .config import settings
 from uuid import uuid4
 from app.crud import crud_user
+from app.core import exceptions
 
 pwd_context = CryptContext(
     schemes=["pbkdf2_sha256", "bcrypt"],
@@ -23,9 +24,9 @@ def verify_hashed_password(normal_password, hashed_password):
 def authentication_user(db: Session, email: str, password: str):
     db_user = crud_user.get_user(db=db, email=email)
     if not db_user:
-        return "First Register yourself."
+        raise exceptions.AuthenticationException("Invalid user credentials")
     if not verify_hashed_password(password, db_user.password_hash):
-        return "Password is invalid."
+        raise exceptions.AuthenticationException("Invalid user password!")
 
     return db_user
 

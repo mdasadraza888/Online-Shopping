@@ -2,7 +2,6 @@ from pydantic import BaseModel, ConfigDict
 from decimal import Decimal
 from models.order import OrderStatus
 
-
 class OrderItemRequest(BaseModel):
     product_id: int
     quantity: int

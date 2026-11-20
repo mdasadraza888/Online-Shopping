@@ -131,3 +131,55 @@ async def send_email(email: str, username: str):
         return True
     except:
         raise
+
+
+async def send_email_reset_password(email: str, username: str, reset_token: str):
+    try:
+        msg = f"""
+        <html>
+            <body style="font-family: Arial, sans-serif; color: #333;">
+                <h2>Password Reset Request 🔐</h2>
+
+                <p>Hi {username},</p>
+
+                <p>We received a request to reset your password for your
+                Online Shopping account.</p>
+
+                <p>
+                    To reset your password, please click the link below:
+                </p>
+
+                <p>
+                    <a href="{settings.FRONTEND_URL}/reset-password?token={reset_token}"
+                       style="background-color: #2563eb; color: white;
+                              padding: 10px 20px; text-decoration: none;
+                              border-radius: 5px;">
+                        Reset Password
+                    </a>
+                </p>
+
+                <p>
+                    If you did not request a password reset, please ignore this email.
+                    Your account is safe and secure.
+                </p>
+
+                <p>
+                    Best regards,<br>
+                    <strong>The Online Shopping Team</strong>
+                </p>
+            </body>
+        </html>
+        """
+
+        message = MessageSchema(
+            subject="Password Reset Request - Online Shopping",
+            recipients=[email],
+            body=msg,
+            subtype=MessageType.html,
+        )
+
+        fm = FastMail(config=conf)
+        await fm.send_message(message=message)
+        return True
+    except:
+        raise

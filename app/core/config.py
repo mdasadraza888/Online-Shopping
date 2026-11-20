@@ -9,6 +9,9 @@ class Settings(BaseSettings):
     ALGORITHM: str
     REFRESH_TOKEN_EXPIRE_DAYS: int
     OTP_EXPIRATION_TIME: int
+    RESET_PASSWORD_EXPIRATION_TIME: int
+    FRONTEND_URL: str
+    RESET_PASSWORD_SECRET_KEY: str
 
     MAIL_USERNAME: str
     MAIL_PASSWORD: str

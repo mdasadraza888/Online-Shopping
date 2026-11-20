@@ -25,8 +25,8 @@ app.add_exception_handler(exceptions.InsufficientStockException, exception_handl
 app.include_router(router=router, prefix="/Auth", tags=['auth'])
 app.include_router(router=user_route, prefix="/profile", tags=["Profile"])
 app.include_router(router=product_rout, prefix="/Products", tags=["Products"])
-app.include_router(router=category_router, prefix="/Categories", tags=["Categories"])
-app.include_router(router=product_variant_router, prefix="/Product-Variant", tags=["Product-Variant"])
+# app.include_router(router=category_router, prefix="/Categories", tags=["Categories"])
+# app.include_router(router=product_variant_router, prefix="/Product-Variant", tags=["Product-Variant"])
 
 @app.get("/")
 def root():
@@ -39,9 +39,6 @@ def root():
 # if __name__ == "__main__":
 #     import uvicorn
 #     uvicorn.run("main:app", host="127.0.0.1", port=8000, reload=True)
-
-
-
 
 
 

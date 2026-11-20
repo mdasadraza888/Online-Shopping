@@ -8,12 +8,15 @@ from .config import settings
 from uuid import uuid4
 from app.crud import crud_user
 from app.core import exceptions
+import hashlib
 
 pwd_context = CryptContext(
     schemes=["pbkdf2_sha256", "bcrypt"],
     deprecated="auto"
 )
 
+def hash_reset_token(reset_token: str):
+    return hashlib.sha256(reset_token.encode("utf-8")).hexdigest()
 
 def get_hash_password(password: str):
     return pwd_context.hash(password)
@@ -61,3 +64,13 @@ def create_otp_token(data: dict):
 
     return otp_token
 
+def create_reset_token(data: dict):
+    to_encode = data.copy()
+
+    expire_time = datetime.now(timezone.utc) + timedelta(minutes=settings.RESET_PASSWORD_EXPIRATION_TIME)
+
+    to_encode.update({'jti': str(uuid4()), 'exp': expire_time, 'type': 'reset_password'})
+
+    reset_token = jwt.encode(to_encode, settings.SECRET_KEY, settings.ALGORITHM)
+
+    return reset_token

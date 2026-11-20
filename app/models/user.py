@@ -11,6 +11,7 @@ if TYPE_CHECKING:
     from .review import Review
     from .wishlist import Wishlist
     from .cart import Cart
+    from .reset_password import ResetPassword
 
 class RoleType(str, Enum):
     SUPER_ADMIN = "super_admin"
@@ -38,3 +39,4 @@ class User(Base):
     reviews: Mapped[list['Review']] = relationship(back_populates='user')
     wishlist: Mapped[list['Wishlist']] = relationship(back_populates='user', cascade="all, delete-orphan")
     cart: Mapped['Cart'] = relationship(back_populates='user', uselist=False, cascade="all, delete-orphan")
+    password_reset_token: Mapped[list["ResetPassword"]] = relationship(back_populates="user")

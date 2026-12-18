@@ -18,6 +18,9 @@ pwd_context = CryptContext(
 def hash_reset_token(reset_token: str):
     return hashlib.sha256(reset_token.encode("utf-8")).hexdigest()
 
+def hash_otp(otp: str):
+    return pwd_context.hash(otp)
+
 def get_hash_password(password: str):
     return pwd_context.hash(password)
 

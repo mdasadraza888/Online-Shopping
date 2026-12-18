@@ -13,12 +13,19 @@ class Settings(BaseSettings):
     FRONTEND_URL: str
     RESET_PASSWORD_SECRET_KEY: str
 
+    REDIS_HOST: str
+    REDIS_PORT: int
+
     MAIL_USERNAME: str
     MAIL_PASSWORD: str
     MAIL_FROM: str
     MAIL_PORT: int
     MAIL_SERVER: str
     MAIL_FROM_NAME: str
+
+    POSTGRES_USER: str
+    POSTGRES_PASSWORD: str
+    POSTGRES_DB: str
 
     
     model_config = SettingsConfigDict(env_file=Path(__file__).resolve().parents[2] / ".env")

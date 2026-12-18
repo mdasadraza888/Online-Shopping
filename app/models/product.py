@@ -9,6 +9,7 @@ if TYPE_CHECKING:
     from .category import Category
     from .productvariant import ProductVariant
     from .review import Review
+    from .product_image import ProductImage
 
 class Product(Base):
     __tablename__ = 'products'
@@ -25,3 +26,4 @@ class Product(Base):
     category: Mapped['Category'] = relationship(back_populates='products')
     productvariants: Mapped[list['ProductVariant']] = relationship(back_populates='product', cascade="all, delete-orphan")
     reviews: Mapped[list['Review']] = relationship(back_populates='product')
+    images: Mapped[list['ProductImage']] = relationship(back_populates='product', cascade="all, delete-orphan")

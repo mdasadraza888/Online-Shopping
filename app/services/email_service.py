@@ -1,8 +1,11 @@
 from fastapi_mail import ConnectionConfig, MessageSchema, MessageType, FastMail
 from fastapi.responses import JSONResponse
 import secrets
-from app.core.config import settings
 from html import escape
+
+
+from app.core.config import settings
+
 
 conf = ConnectionConfig(
     MAIL_USERNAME = settings.MAIL_USERNAME,

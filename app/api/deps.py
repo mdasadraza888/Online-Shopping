@@ -1,18 +1,19 @@
 from fastapi.security import OAuth2PasswordBearer
 from fastapi import Depends, HTTPException, status
 from sqlalchemy.orm import Session
-from app.core.config import settings
 from jose import jwt, JWTError
-from app.models.user import User
+
+
+from app.core.config import settings
+from app.models.user import RoleType, User
 from app.core.database import get_db
-from app.core.redis import is_token_revoked
 from app.crud.crud_user import get_user
 from app.core import exceptions
 
 ALGORITHM = settings.ALGORITHM
 EXPIRY_TIME = settings.EXPIRY_TIME
 
-my_token = OAuth2PasswordBearer(tokenUrl="/Auth/api/v1/endpoints/auth/verify-account")
+my_token = OAuth2PasswordBearer(tokenUrl="/Auth/api/v1/endpoints/auth/login")
 
 def decode_token(token: str):
     try:
@@ -21,7 +22,7 @@ def decode_token(token: str):
     except JWTError:
         raise exceptions.AuthenticationException("Invalid authentication credentials")
 
-def get_current_user(db: Session = Depends(get_db), token = Depends(my_token)):
+def get_current_user(db: Session = Depends(get_db), token = Depends(my_token)) -> User:
     try:
         payload = decode_token(token=token)
 
@@ -55,24 +56,18 @@ allowed_roles = ["SUPER_ADMIN",
     "VENDOR"
 ]
 
-def role_checker(role: str):
-    if role in allowed_roles:
-        return True
-    
-    return False
+def role_checker():
+    def is_valid_user(current_user: User = Depends(get_current_user)) -> bool:
+        if _role_key(current_user.role) in allowed_roles:
+            return True
 
-def require_permissions(resource: str, action: str):
-    def has_permission(current_user: User = Depends(get_current_user)):
+        return False
 
-        role = current_user.role
+    return is_valid_user
 
-        allowed_actions = ROLE_PERMISSIONS.get(role, {}).get(resource, [])
 
-        if action not in allowed_actions:
-            raise exceptions.AuthorizationException("You can't perform this action.")
-
-    return has_permission
-
+def _role_key(role: RoleType | str) -> str:
+    return role.name if isinstance(role, RoleType) else role.upper()
 
 
 ROLE_PERMISSIONS = {
@@ -89,6 +84,7 @@ ROLE_PERMISSIONS = {
         "wishlists": ["create", "read", "update", "delete"],
         "addresses": ["create", "read", "update", "delete"],
         "cart": ["create", "read", "update", "delete"],
+        "product_images": ["create", "read", "update", "delete"]
     },
 
     "MANAGER": {
@@ -104,6 +100,7 @@ ROLE_PERMISSIONS = {
         "wishlists": ["read"],
         "addresses": ["read"],
         "cart": ["read"],
+        "product_images": ["create", "read", "update", "delete"]
     },
 
     "CATALOG_MANAGER": {
@@ -112,6 +109,7 @@ ROLE_PERMISSIONS = {
         "product_variants": ["create", "read", "update", "delete"],
         "reviews": ["read", "update"],
         "inventory": ["read"],
+        "product_images": ["create", "read", "update", "delete"]
     },
 
     "SUPPORT": {
@@ -141,6 +139,7 @@ ROLE_PERMISSIONS = {
         "reviews": ["create", "read", "update", "delete"],
         "wishlists": ["create", "read", "update", "delete"],
         "addresses": ["create", "read", "update", "delete"],
+        "product_images": ["read"]
     },
 
     "VENDOR": {
@@ -151,3 +150,17 @@ ROLE_PERMISSIONS = {
     },
 }
 
+def require_permissions(resource: str, action: str):
+
+    def has_permission(
+        current_user: User = Depends(get_current_user)
+    ) -> None:
+
+        role = _role_key(current_user.role)
+
+        allowed_actions = ROLE_PERMISSIONS.get(role, {}).get(resource, [])
+
+        if action not in allowed_actions:
+            raise exceptions.AuthorizationException("You can't perform this action.")
+
+    return has_permission

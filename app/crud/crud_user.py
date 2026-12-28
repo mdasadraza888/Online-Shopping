@@ -1,20 +1,30 @@
 from sqlalchemy.orm import Session
+from uuid import uuid4
+
+
 from app.schemas.user import UserRequest, UserUpdate, UserResponse
 from app.models.user import RoleType, User
 from app.core.security import get_hash_password
+from app.core import encryption
 
-def get_user(db: Session, email: str):
-    return db.query(User).filter(User.email == email).first()
+def get_user(db: Session, email: str): 
+    hmac_email = encryption.hmac_hashed_data(data=email)
+    return db.query(User).filter(User.hmac_email == hmac_email).first() # To get the user information i need to implemet hamc first then compare the provided email to find the particular user.
+
+def get_user_by_user_id(db: Session, user_id: str):
+    return db.query(User).filter(User.user_id == user_id).first()
 
 def create_user(db: Session, user: UserRequest) -> UserResponse:
     try:
         password_hash = get_hash_password(user.password)
         new_user = User(
-            name=user.name,
-            email=user.email,
+            name=encryption.encrypt_data(data=user.name),
+            email=encryption.encrypt_data(data=user.email),
             password_hash=password_hash,
-            phone=user.phone,
-            role=RoleType.CUSTOMER
+            phone=encryption.encrypt_data(user.phone),
+            role=RoleType.CUSTOMER,
+            user_id=str(uuid4()),
+            hmac_email=encryption.hmac_hashed_data(data=user.email)
         )
 
         db.add(new_user)
@@ -37,7 +47,7 @@ def update_user(db: Session, email: str, payload: UserUpdate) -> UserResponse:
             data["password_hash"] = get_hash_password(data.pop("password"))
 
         for key, value in data.items():
-            setattr(db_user, key, value)
+            setattr(db_user, key, value) # change here some code to updated data should be store in encryption.
 
         db.commit()
         db.refresh(db_user)

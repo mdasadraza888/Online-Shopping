@@ -5,13 +5,15 @@ from pathlib import Path
 class Settings(BaseSettings):
     DATABASE_URL: str
     SECRET_KEY: str
-    EXPIRY_TIME: int
+    ACCESS_TOKEN_EXPIRE_TIME: int
     ALGORITHM: str
-    REFRESH_TOKEN_EXPIRE_DAYS: int
+    REFRESH_TOKEN_EXPIRE_TIME: int
     OTP_EXPIRATION_TIME: int
     RESET_PASSWORD_EXPIRATION_TIME: int
     FRONTEND_URL: str
     RESET_PASSWORD_SECRET_KEY: str
+    ENCRYPTION_KEY: str
+    HMAC_SECRET_KEY: str
 
     REDIS_HOST: str
     REDIS_PORT: int

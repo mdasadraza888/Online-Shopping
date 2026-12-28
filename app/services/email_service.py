@@ -21,7 +21,7 @@ conf = ConnectionConfig(
 )
 
 
-def generate_otp():
+def generate_otp() -> str:
 
     otp = secrets.randbelow(1_000_000)
 
@@ -81,8 +81,6 @@ async def send_otp_email(email: str, username: str, otp: str):
 
     fm = FastMail(config=conf)
     await fm.send_message(message=message)
-
-    return otp
 
 
 async def send_email(email: str, username: str):

@@ -1,5 +1,5 @@
 from fastapi.security import OAuth2PasswordBearer
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, status, Request
 from sqlalchemy.orm import Session
 from jose import jwt, JWTError
 
@@ -7,11 +7,12 @@ from jose import jwt, JWTError
 from app.core.config import settings
 from app.models.user import RoleType, User
 from app.core.database import get_db
-from app.crud.crud_user import get_user
+from app.crud import crud_user
 from app.core import exceptions
+from app.core import encryption
+from app.services import session_management
 
 ALGORITHM = settings.ALGORITHM
-EXPIRY_TIME = settings.EXPIRY_TIME
 
 my_token = OAuth2PasswordBearer(tokenUrl="/Auth/api/v1/endpoints/auth/login")
 
@@ -22,12 +23,18 @@ def decode_token(token: str):
     except JWTError:
         raise exceptions.AuthenticationException("Invalid authentication credentials")
 
-def get_current_user(db: Session = Depends(get_db), token = Depends(my_token)) -> User:
+def get_current_user(request: Request, db: Session = Depends(get_db)): # , token = Depends(my_token) i can use it when you will want to use Oauth2passwordBearer
     try:
-        payload = decode_token(token=token)
+        access_token = request.cookies.get("access_token")
+        if not access_token:
+            raise exceptions.AuthenticationException("Sorry first log in.")
+        payload = decode_token(token=access_token)
 
         if not payload.get('jti'):
             raise exceptions.AuthenticationException("Invalid jwt id")
+
+        if not session_management.get_session_mapped_data(user_id=payload.get("user_id")):
+            raise exceptions.AuthenticationException("Invalid token")
 
         # if is_token_revoked(jti=payload.get('jti')):
         #     raise exceptions.AuthenticationException("Invalid session")
@@ -41,9 +48,10 @@ def get_current_user(db: Session = Depends(get_db), token = Depends(my_token)) -
     except JWTError as exc:
         raise exceptions.AuthenticationException("Invalid jwt error credentials")
 
-    user = get_user(db, email=payload.get('sub'))
+    user = crud_user.get_user(db, email=payload.get('sub'))
     if not user:
         raise exceptions.AuthenticationException("Invalid authentication credentials")
+        
     return user
 
 

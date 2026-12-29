@@ -78,7 +78,7 @@ def logs_in(background_taks: BackgroundTasks, request: Request, credentials: OAu
         if not ip:
             raise ex.AuthenticationException("Ip Address is not found.")
 
-        attempt_key = rate_limit.login_attempt_key(key="wrong_attempt_during_login")
+        attempt_key = rate_limit.login_attempt_key(key=credentials.username)
         attempt_ip_key = rate_limit.login_attempt_ip_key(ip_key=ip)
 
         rate_limit.check_attempt_limit(redis=redis_client, key=attempt_key)
@@ -139,13 +139,13 @@ def new_access_token(request: Request, response: Response):
         if not payload.get("sub"):
             raise ex.AuthenticationException("Invalid token payload. Missing 'email' claim.")
 
-        if not redis.get_session_mapped_data(user_id=payload.get("user_id")):
+        if not redis.get_session_mapped_data(user_id=payload.get("user_id")): # it checks if the access token exist but not session id that's means the user log out.
             raise ex.AuthenticationException("Invalid refresh token")
 
-        if not payload.get("jti"):
-            raise
+        if not payload.get("jti") or not payload.get("session_id"):
+            raise ex.AuthenticationException("Invalid token type.")
 
-        if payload.get("exp") > datetime.now(timezone.utc) + timedelta(seconds=60): #4800
+        if datetime.fromtimestamp(payload.get("exp"), tz=timezone.utc) > datetime.now(timezone.utc) + timedelta(seconds=604800): 
             raise ex.AuthenticationException("times out for new access token again login.")
 
         new_access_token = security.create_access_token(data={'user_id': payload.get("user_id"), 'sub': payload.get("sub"), "role": payload.get("role")})
@@ -162,9 +162,11 @@ def resend_otp(pre_session_auth_key: str, background_taks: BackgroundTasks, db: 
     if not pre_authentication:
         return {"status": "Error", "msg": "Times out first verify your email first."}
 
-    otp_info = redis.get_otp(otp=pre_authentication.get("hashed_otp"))
-    if not otp_info:
-        return {"status": "success", "msg": "You already loged in."}
+    if redis.validate_otp(otp=pre_authentication.get("hashed_otp")):
+        redis.delete_otp(otp=pre_authentication.get("hashed_otp"))
+
+    if redis.get_session_mapped_data(user_id=pre_authentication.get("user_id")):
+        return {"status": "success", "msg": "you already loged in."}
 
     key = rate_limit.resend_otp_attempt_key(user_id=pre_authentication.get("user_id"))
 
@@ -189,6 +191,7 @@ def resend_otp(pre_session_auth_key: str, background_taks: BackgroundTasks, db: 
         username=encryption.decrypt_data(encrypted_data=db_user.name),
         otp=new_otp,
     )
+    redis.update_pre_session_otp(key=pre_session_auth_key, otp=new_otp)
 
     return {"status": "success", "msg": "Resend otp."}
 
@@ -202,8 +205,14 @@ def logout(request: Request, response: Response):
     if payload.get("type") != "refresh":
         raise ex.AuthenticationException("Invalid token type. Expected a refresh token.")
 
-    if redis.get_session_mapped_data(user_id=payload.get("user_id")):
+    if not redis.get_session_mapped_data(user_id=payload.get("user_id")):
         raise ex.AuthenticationException("sorry the refresh token in invalid.")
+
+    if not payload.get("session_id") or not payload.get("jti"):
+        raise ex.AuthenticationException("Invalid refresh token.")
+
+    if datetime.fromtimestamp(payload.get("exp"), tz = timezone.utc) > datetime.now(timezone.utc) + timedelta(seconds=settings.REFRESH_TOKEN_EXPIRE_TIME):
+        raise ex.AuthenticationException("Refresh token expired.")
     
     redis.revoke_session(user_id=payload.get("user_id"))
     # response.delete_cookie(key="access_token", httponly=True, secure=True, samesite="lax")
@@ -257,19 +266,16 @@ async def reset_password(payload_reset: user_schema.UserResetPassword, db: Sessi
         
 
 @router.post("/api/v1/endpoints/auth/verify-account")
-def account_verification(otp: str, pre_session_auth_key: str, response: Response, db: Session = Depends(get_db)):
+def account_verification(payload: user_schema.OtpVerificationRequest, response: Response, db: Session = Depends(get_db)):
     try:
-
-        oTp_info = redis.get_otp(otp=encryption.hmac_hashed_data(data=otp))
-
+        oTp_info = redis.get_otp(otp=encryption.hmac_hashed_data(data=payload.otp))
         if not oTp_info:
             raise ex.AuthenticationException("OTP time has been exceeded.")
-
         
         attempt_otp_key = rate_limit.creating_otp_attempt_key(hashed_otp=oTp_info.get("otp"))
         rate_limit.check_otp_rate_limit(redis=redis_client, key=attempt_otp_key)
                   
-        hashed_otp = encryption.hmac_hashed_data(data=otp) # user provided otp first hash then compare against.
+        hashed_otp = encryption.hmac_hashed_data(data=payload.otp) # user provided otp first hash then compare against.
         if oTp_info.get("otp") != hashed_otp:
             failed_attempt = rate_limit.increment_otp_attempt(redis=redis_client, key=attempt_otp_key)
             if failed_attempt >= 5:
@@ -279,7 +285,6 @@ def account_verification(otp: str, pre_session_auth_key: str, response: Response
         rate_limit.reset_late_limit_on_otp(redis=redis_client, key=attempt_otp_key)
 
         db_user = crud_user.get_user_by_user_id(db=db, user_id=oTp_info.get("user_id"))
-        
         if not db_user.is_verified and oTp_info.get("otp") == hashed_otp:
             stmt = sq.update(User.User).where(User.User.email == db_user.email).values(is_verified=True)
             db.execute(stmt)
@@ -299,9 +304,9 @@ def account_verification(otp: str, pre_session_auth_key: str, response: Response
         response.set_cookie(key="refresh_token", value=refresh_token, httponly=True, secure=True, samesite="lax", max_age=settings.REFRESH_TOKEN_EXPIRE_TIME)
         
         if oTp_info.get("otp"):
-            redis.delete_otp(otp=otp)
+            redis.delete_otp(otp=hashed_otp)
         
-        if not redis.remove_pre_authentication(key=pre_session_auth_key):
+        if not redis.remove_pre_authentication(key=payload.pre_session_auth_key): # the frontend can provide this pre_session_auth_key.
             raise ex.AuthenticationException("removing pre authentication is not happening.")
         
         if rate_limit.validating_resend_otp_attempt(redis=redis_client, user_id=db_user.user_id):

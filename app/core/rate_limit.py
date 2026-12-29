@@ -34,7 +34,7 @@ def deleting_sign_up_rate_limit(redis: Redis, hashed_email: str) -> bool:
 #-----------This is created for only login------------#
 def login_attempt_key(key: str) -> str:
     key_hash = hashlib.sha256(key.strip().casefold().encode("utf-8")).hexdigest()
-    return f"login_attempts:{key_hash}"
+    return f"rate_limit:login_attempts:{key_hash}"
 
 
 def rate_limiting(redis: Redis, key: str, window: int = 900) -> int:

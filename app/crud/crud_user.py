@@ -16,12 +16,13 @@ def get_user_by_user_id(db: Session, user_id: str):
 
 def create_user(db: Session, user: UserRequest) -> UserResponse:
     try:
+        encrypted_phone = encryption.hmac_hashed_data(data=user.phone) if user.phone else None
         password_hash = get_hash_password(user.password)
         new_user = User(
             name=encryption.encrypt_data(data=user.name),
             email=encryption.encrypt_data(data=user.email),
             password_hash=password_hash,
-            phone=encryption.encrypt_data(user.phone),
+            phone=encrypted_phone,
             role=RoleType.CUSTOMER,
             user_id=str(uuid4()),
             hmac_email=encryption.hmac_hashed_data(data=user.email)

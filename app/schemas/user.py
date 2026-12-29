@@ -43,6 +43,10 @@ class UserUpdate(BaseModel):
     phone: str | None = None
     password: str | None = Field(default=None, min_length=8, max_length=128)
 
+class OtpVerificationRequest(BaseModel):
+    otp: str = Field(pattern=r"^\d{6}$")
+    pre_session_auth_key: str
+
 class UserResetPassword(BaseModel):
     reset_token: str
     password: str = Field(min_length=8, max_length=128)

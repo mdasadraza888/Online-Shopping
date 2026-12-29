@@ -62,6 +62,14 @@ def pre_session_authentication(data: dict, ttl: int = 300) -> None:
 def get_pre_authenticatin(key: str) -> dict:
     return redis_client.hgetall(f"pre_session_authentication:v2:{key}")
 
+def update_pre_session_otp(key: str, otp: str) -> None:
+    pre_session_auth_key = f"pre_session_authentication:v2:{key}"
+    redis_client.hset(
+        pre_session_auth_key,
+        "hashed_otp",
+        encryption.hmac_hashed_data(data=otp)
+    )
+
 def remove_pre_authentication(key: str) -> bool:
     return bool(redis_client.delete(f"pre_session_authentication:v2:{key}"))
 
@@ -77,7 +85,7 @@ def store_otp(otp: str, user_id: str, ttl: int = 300) -> None:
     )
     redis_client.expire(f"OTP:v2:{hashed_otp}", time=ttl)
 
-def get_otp(otp: str) -> dict: # Retrieve OTP from Redis.
+def get_otp(otp: str) -> dict: # Retrieve OTP info from Redis.
     # hashed_otp = encryption.hmac_hashed_data(data=otp)
     oTp_mapped_info = redis_client.hgetall(f"OTP:v2:{otp}")
 
@@ -87,10 +95,13 @@ def get_otp(otp: str) -> dict: # Retrieve OTP from Redis.
 
     return oTp_mapped_info
 
+def validate_otp(otp: str) -> bool:
+    return redis_client.exists(f"OTP:v2:{otp}")
+
 def delete_otp(otp: str) -> bool:
     """Deleting otp after right the account verification."""
-    hashed_otp = encryption.hmac_hashed_data(data=otp)
-    return bool(redis_client.delete(f"OTP:v2:{hashed_otp}"))
+    # hashed_otp = encryption.hmac_hashed_data(data=otp)
+    return bool(redis_client.delete(f"OTP:v2:{otp}"))
 
 #-------------Deleting all data form Redis during logout---------------#
 def delete_all_Redis_data():

@@ -16,7 +16,7 @@ ALGORITHM = settings.ALGORITHM
 
 my_token = OAuth2PasswordBearer(tokenUrl="/Auth/api/v1/endpoints/auth/login")
 
-def decode_token(token: str):
+def decode_token(token: str) -> dict:
     try:
         payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[ALGORITHM])
         return payload
@@ -29,6 +29,9 @@ def get_current_user(request: Request, db: Session = Depends(get_db)): # , token
         if not access_token:
             raise exceptions.AuthenticationException("Sorry first log in.")
         payload = decode_token(token=access_token)
+
+        if payload.get("type") != "access_token":
+            raise exceptions.AuthenticationException("sorry, the token type is not matched.")
 
         if not payload.get('jti'):
             raise exceptions.AuthenticationException("Invalid jwt id")

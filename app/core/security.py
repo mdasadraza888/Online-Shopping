@@ -39,7 +39,7 @@ def authentication_user(db: Session, email: str, password: str): # Implement Hma
 
     return db_user
 
-def create_access_token(data: dict, expiry: timedelta | None = None):
+def create_access_token(data: dict, expiry: int | None = None):
     to_encode = data.copy()
     if expiry is not None:
         expiry = datetime.now(timezone.utc) + timedelta(seconds=expiry)

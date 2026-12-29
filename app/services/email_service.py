@@ -85,10 +85,11 @@ async def send_otp_email(email: str, username: str, otp: str):
 
 async def send_email(email: str, username: str):
     try:
+        safe_username = escape(username)
         msg = f"""
         <html>
             <body style="font-family: Arial, sans-serif; color: #333;">
-                <h2>Welcome to Online Shopping, {username}! 🛍️</h2>
+                <h2>Welcome to Online Shopping, {safe_username}! 🛍️</h2>
 
                 <p>Thank you for registering with <strong>Online Shopping</strong>!
                 We're delighted to have you join our community.</p>

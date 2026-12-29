@@ -12,5 +12,6 @@ from .productvariant import ProductVariant
 from .review import Review
 from .user import User
 from .wishlist import Wishlist
+from .reset_password import ResetPassword
 
 

@@ -1,15 +1,13 @@
 from fastapi import APIRouter, Depends, HTTPException, Request, status, BackgroundTasks, Response
 from fastapi.security import OAuth2PasswordRequestForm
-from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy.orm import Session
-from jose import jwt, JWTError
+from jose import JWTError
 import sqlalchemy as sq
 from datetime import datetime, timezone, timedelta
 
 
 from app.schemas import user as user_schema
 from app.crud import crud_user
-from app.schemas import token
 from app.core.database import get_db
 from app.core import security
 from app.core.config import settings
@@ -20,7 +18,6 @@ from app.api import deps
 from app.services import session_management as redis
 from app.services import email_service
 from app.models import user as User
-from app.models.reset_password import ResetPassword
 from app.core import encryption
 
 router = APIRouter()
@@ -320,12 +317,4 @@ def account_verification(payload: user_schema.OtpVerificationRequest, response: 
 
 @router.post("/api/v1/endpoints/auth/sign-up/email-verification/")
 def email_verification(otp: str):
-    pass
-
-
-
-# Adding a Social Login Endpoint
-@router.post("/api/v1/endpoints/auth/social-login/{provider}")
-def social_login(provider: str, token: str, db: Session = Depends(get_db)):
-
     pass

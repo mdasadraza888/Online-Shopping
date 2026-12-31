@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from jose import JWTError
 import sqlalchemy as sq
 from datetime import datetime, timezone, timedelta
+from uuid import uuid4
 
 
 from app.schemas import user as user_schema
@@ -36,28 +37,37 @@ def register(user: user_schema.UserRequest,
         if db_user:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email is already registered")
 
-        new_user = crud_user.create_user(db=db, user=user)
+        user_id = str(uuid4())
+        otp = email_service.generate_otp()
+        if not otp:
+            raise ValueError("something went wrong during generating otp.")
+        
+        pre_session_authenticaion_key = redis.generate_pre_session_key()
+        redis.store_otp(otp=otp, user_id=user_id)
+        redis.pre_session_authentication(data={"user_id": user_id, 
+            "otp": otp, 
+            "attempts": 1, 
+            "resend_count": 1, 
+            "key": pre_session_authenticaion_key}
+        )
 
+        new_user = crud_user.create_user(db=db, user_id=user_id, user=user)
         background_taks.add_task(
             email_service.send_email,
             email=user.email,
             username=user.name,
         )
+        background_taks.add_task(
+            email_service.send_otp_email,
+            email=user.email,
+            username=user.name,
+            otp=otp,
+        )
 
-        session_id = redis.generate_session_id()
-        session_ttl = settings.REFRESH_TOKEN_EXPIRE_TIME # * 24 * 60 * 60 # Convert days to seconds for Redis TTL
-
-        redis.store_session(session_id=session_id, session_ttl=session_ttl, user=new_user)
-
-        access_token = security.create_access_token(data={'user_id': new_user.user_id, 'session_id': session_id, 'sub': user.email, 'role': new_user.role})
-        refresh_token = security.create_refresh_token(data={'user_id': new_user.user_id, 'session_id': session_id, 'sub': user.email, 'role': new_user.role})
-
-        response.set_cookie(key="access_token", value=access_token, httponly=True, secure=True, samesite="lax", expires=settings.ACCESS_TOKEN_EXPIRE_TIME)
-        response.set_cookie(key="refresh_token", value=refresh_token, httponly=True, secure=True, samesite="lax", max_age=settings.REFRESH_TOKEN_EXPIRE_TIME)
-
-        ip = request.client.host
-
-        return {"status": "success", "msg": "You registered yourself successfully.", "Ip Address": ip}
+        return {"status": "success", 
+            "msg": "Thank you for registering go ahead for email verificaiton.", 
+            "pre_session_auth_key": pre_session_authenticaion_key
+        }
     except:
         db.rollback()
         raise 
@@ -130,7 +140,7 @@ def new_access_token(request: Request, response: Response):
             raise ex.AuthenticationException("there is no any refresh token.")
         payload = deps.decode_token(token=refresh_token)
 
-        if payload.get('type') != 'refresh':
+        if payload.get('type') != 'refresh_token':
             raise ex.AuthenticationException("Invalid token type. Expected a refresh token.") 
 
         if not payload.get("sub"):
@@ -147,7 +157,7 @@ def new_access_token(request: Request, response: Response):
 
         new_access_token = security.create_access_token(data={'user_id': payload.get("user_id"), 'sub': payload.get("sub"), "role": payload.get("role")})
 
-        response.set_cookie(key="access_token", value=new_access_token, httponly=True, secure=True, samesite="lax")
+        response.set_cookie(key="access_token", value=new_access_token, httponly=True, secure=True, samesite="lax", max_age=settings.ACCESS_TOKEN_EXPIRE_TIME)
 
         return {"status": "success", "msg": "you got new access token"}
     except JWTError:
@@ -199,7 +209,7 @@ def logout(request: Request, response: Response):
         raise ex.AuthenticationException("A refresh token is required to log out.")
 
     payload = deps.decode_token(token=refresh_token)
-    if payload.get("type") != "refresh":
+    if payload.get("type") != "refresh_token":
         raise ex.AuthenticationException("Invalid token type. Expected a refresh token.")
 
     if not redis.get_session_mapped_data(user_id=payload.get("user_id")):
@@ -297,7 +307,7 @@ def account_verification(payload: user_schema.OtpVerificationRequest, response: 
         access_token = security.create_access_token(data={'user_id': db_user.user_id, 'session_id': session_id,'sub': encryption.decrypt_data(encrypted_data=db_user.email), 'role': db_user.role})
         refresh_token = security.create_refresh_token(data={'user_id': db_user.user_id, 'session_id': session_id,'sub': encryption.decrypt_data(encrypted_data=db_user.email), 'role': db_user.role})
 
-        response.set_cookie(key="access_token", value=access_token, httponly=True, secure=True, samesite="lax", expires=settings.ACCESS_TOKEN_EXPIRE_TIME)
+        response.set_cookie(key="access_token", value=access_token, httponly=True, secure=True, samesite="lax", max_age=settings.ACCESS_TOKEN_EXPIRE_TIME)
         response.set_cookie(key="refresh_token", value=refresh_token, httponly=True, secure=True, samesite="lax", max_age=settings.REFRESH_TOKEN_EXPIRE_TIME)
         
         if oTp_info.get("otp"):
@@ -313,8 +323,3 @@ def account_verification(payload: user_schema.OtpVerificationRequest, response: 
     except:
         db.rollback()
         raise
-
-
-@router.post("/api/v1/endpoints/auth/sign-up/email-verification/")
-def email_verification(otp: str):
-    pass

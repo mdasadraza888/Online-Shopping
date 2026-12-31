@@ -21,3 +21,6 @@ python-multipart=0.0.32
 pillow=13.0.0
 
 redis=8.1.0
+
+
+google-auth

@@ -5,6 +5,9 @@ from fastapi import Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from uuid import uuid4
 import hashlib
+# from google.auth.transport import requests as google_requests
+# from google.oauth2 import id_token # Openid
+
 
 
 
@@ -46,7 +49,7 @@ def create_access_token(data: dict, expiry: int | None = None):
     else:
         expiry = datetime.now(timezone.utc) + timedelta(seconds=settings.ACCESS_TOKEN_EXPIRE_TIME)
 
-    to_encode.update({'jti': str(uuid4()), 'exp': expiry, 'type': 'access'})
+    to_encode.update({'jti': str(uuid4()), 'exp': expiry, 'type': 'access_token'})
 
     my_token = jwt.encode(to_encode, settings.SECRET_KEY, settings.ALGORITHM)
     
@@ -56,8 +59,44 @@ def create_refresh_token(data: dict):
     to_encode = data.copy()
     expire = datetime.now(timezone.utc) + timedelta(seconds=settings.REFRESH_TOKEN_EXPIRE_TIME)
 
-    to_encode.update({'jti': str(uuid4()), 'exp': expire, 'type': 'refresh'})
+    to_encode.update({'jti': str(uuid4()), 'exp': expire, 'type': 'refresh_token'})
 
     refresh_token = jwt.encode(to_encode, settings.SECRET_KEY, settings.ALGORITHM)
 
     return refresh_token
+
+# def verify_google_token(token: str) -> dict:
+
+#     try:
+
+#         google_data = id_token.verify_oauth2_token(
+#             token,
+#             google_requests.Request(),
+#             settings.GOOGLE_CLIENT_ID
+#         )
+
+#         if google_data.get("iss") not in [
+#             "accounts.google.com",
+#             "https://accounts.google.com"
+#         ]:
+#             raise ValueError("Invalid Google issuer")
+
+#         if not google_data.get("email_verified"):
+#             raise ValueError("Google email is not verified")
+
+#         if not google_data.get("sub"):
+#             raise ValueError("Google account ID is missing")
+
+#         if not google_data.get("email"):
+#             raise ValueError("Google email is missing")
+
+#         return {
+#             "google_id": google_data["sub"],
+#             "email": google_data["email"].strip().lower(),
+#             "name": google_data.get("name") or "Customer"
+#         }
+
+#     except ValueError:
+#         raise exceptions.AuthenticationException(
+        #     "Invalid or expired Google ID token."
+        # )

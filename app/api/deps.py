@@ -2,6 +2,7 @@ from fastapi.security import OAuth2PasswordBearer
 from fastapi import Depends, HTTPException, status, Request
 from sqlalchemy.orm import Session
 from jose import jwt, JWTError
+from datetime import datetime, timedelta, timezone
 
 
 from app.core.config import settings
@@ -35,6 +36,8 @@ def get_current_user(request: Request, db: Session = Depends(get_db)): # , token
 
         if not payload.get('jti'):
             raise exceptions.AuthenticationException("Invalid jwt id")
+        if datetime.fromtimestamp(payload.get("exp"), tz=timezone.utc) > datetime.now(timezone.utc) + timedelta(seconds=604800): 
+            raise exceptions.AuthenticationException("times out for new access token again login.")
 
         if not session_management.get_session_mapped_data(user_id=payload.get("user_id")):
             raise exceptions.AuthenticationException("Invalid token")

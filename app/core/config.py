@@ -29,6 +29,9 @@ class Settings(BaseSettings):
     POSTGRES_PASSWORD: str
     POSTGRES_DB: str
 
+    GOOGLE_CLIENT_ID: str
+    GOOGLE_CLIENT_SECRET: str
+
     
     model_config = SettingsConfigDict(env_file=Path(__file__).resolve().parents[2] / ".env")
 

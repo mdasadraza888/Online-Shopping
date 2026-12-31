@@ -12,6 +12,7 @@ if TYPE_CHECKING:
     from .wishlist import Wishlist
     from .cart import Cart
     from .reset_password import ResetPassword
+    from .social_indentity import SocialIdentity
 
 class RoleType(str, Enum):
     SUPER_ADMIN = "super_admin"

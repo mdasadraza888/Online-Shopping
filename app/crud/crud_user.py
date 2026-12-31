@@ -1,6 +1,4 @@
 from sqlalchemy.orm import Session
-from uuid import uuid4
-
 
 from app.schemas.user import UserRequest, UserUpdate, UserResponse
 from app.models.user import RoleType, User
@@ -14,9 +12,9 @@ def get_user(db: Session, email: str):
 def get_user_by_user_id(db: Session, user_id: str):
     return db.query(User).filter(User.user_id == user_id).first()
 
-def create_user(db: Session, user: UserRequest) -> UserResponse:
+def create_user(db: Session, user_id: str, user: UserRequest) -> UserResponse:
     try:
-        encrypted_phone = encryption.hmac_hashed_data(data=user.phone) if user.phone else None
+        encrypted_phone = encryption.encrypt_data(data=user.phone) if user.phone else None
         password_hash = get_hash_password(user.password)
         new_user = User(
             name=encryption.encrypt_data(data=user.name),
@@ -24,7 +22,7 @@ def create_user(db: Session, user: UserRequest) -> UserResponse:
             password_hash=password_hash,
             phone=encrypted_phone,
             role=RoleType.CUSTOMER,
-            user_id=str(uuid4()),
+            user_id=user_id,
             hmac_email=encryption.hmac_hashed_data(data=user.email)
         )
 
